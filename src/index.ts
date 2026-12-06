@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import 'dotenv/config';
+import "./config.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
@@ -47,7 +47,7 @@ server.tool("wiki_quest_info", "Get information about a quest from the OSRS wiki
 server.tool("ge_price", "Get the current Grand Exchange price for an item", gePriceSchema.shape, handleGePrice);
 server.tool("ge_price_history", "Get GE price history for an item over time", gePriceHistorySchema.shape, handleGePriceHistory);
 server.tool("ge_mapping", "Get the full item name-to-ID mapping, optionally filtered by name", geMappingSchema.shape, handleGeMapping);
-server.tool("calculate_profit", "Calculate GE flip profit after 1% tax given buy/sell prices and quantity", calculateProfitSchema.shape, handleCalculateProfit);
+server.tool("calculate_profit", "Calculate GE flip profit after 2% tax (5M cap per item). Set tax_exempt for exempt items.", calculateProfitSchema.shape, handleCalculateProfit);
 
 // --- Interaction / coordinate tools ---
 server.tool("detect_layout", "Detect whether RuneLite is in fixed (765×503) or resizable mode by reading screenshot pixel dimensions", detectLayoutSchema.shape, handleDetectLayout);

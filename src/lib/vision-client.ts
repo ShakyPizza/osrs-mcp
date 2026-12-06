@@ -3,14 +3,17 @@ import { ensureModelLoaded, invalidateModel } from "./lmstudio-manager.js";
 
 const isLocal = process.env.VISION_PROVIDER === "local";
 
-const client = isLocal
-  ? new Anthropic({
-      baseURL: process.env.LOCAL_AI_BASE_URL ?? "http://localhost:1234",
-      apiKey: process.env.LOCAL_AI_API_KEY ?? "lmstudio",
-    })
-  : new Anthropic({
-      apiKey: process.env.ANTHROPIC_API_KEY,
-    });
+let client: Anthropic | undefined;
+
+function getVisionClient(): Anthropic {
+  // Knowledge and RuneLite tools work without vision credentials.
+  return client ??= isLocal
+    ? new Anthropic({
+        baseURL: process.env.LOCAL_AI_BASE_URL ?? "http://localhost:1234",
+        apiKey: process.env.LOCAL_AI_API_KEY ?? "lmstudio",
+      })
+    : new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+}
 
 const OSRS_VISION_SYSTEM = `You are an expert Old School RuneScape (OSRS) game state analyzer. You analyze screenshots of the OSRS game client (typically RuneLite) and extract structured information.
 
@@ -85,7 +88,7 @@ export async function analyzeGameScreen(
     : {};
 
   try {
-  const response = await client.messages.create({
+  const response = await getVisionClient().messages.create({
     model: isLocal ? (process.env.LOCAL_AI_DETAIL_MODEL ?? "gemma-4-26b-a4b") : "claude-opus-4-6",
     max_tokens: 4096,
     ...thinkingParam,
@@ -132,7 +135,7 @@ export async function fastAnalyzeScreen(imageBase64: string, prompt: string): Pr
   if (isLocal) await ensureModelLoaded(modelId);
 
   try {
-  const response = await client.messages.create({
+  const response = await getVisionClient().messages.create({
     model: modelId,
     max_tokens: 1024,
     system: OSRS_VISION_SYSTEM,

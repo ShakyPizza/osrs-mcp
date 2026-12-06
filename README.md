@@ -90,6 +90,11 @@ The server reads `.env` from the project root for `ANTHROPIC_API_KEY` / `VISION_
 }
 ```
 
+Project-root `.env` discovery works regardless of the host's launch directory.
+Variables supplied by the host take precedence. Wiki, prices, XP, coordinates,
+and RuneLite data tools can run without vision credentials; a vision provider
+is only required when invoking a vision tool.
+
 Or with `tsx` for development (no build step needed):
 
 ```json
@@ -169,7 +174,12 @@ Or with `tsx` for development (no build step needed):
 | `ge_price` | Current GE price by item name or ID |
 | `ge_price_history` | Price chart data (timestep: `5m` / `1h` / `6h` / `24h`) |
 | `ge_mapping` | Full item name→ID mapping, filterable by name substring |
-| `calculate_profit` | Flip profit calculator — applies 1% GE tax, returns per-item and total profit + ROI |
+| `calculate_profit` | Flip profit calculator — applies 2% GE tax, capped at 5M GP per item; returns per-item and total profit + ROI |
+
+`calculate_profit` assumes a taxable item. Pass `tax_exempt: true` for an exempt
+item; the name alone does not determine exemption. Prices below 50 GP incur no
+tax. Rules: [Jagex tax update](https://secure.runescape.com/m=news/yama-cas--more?oldschool=1)
+and [OSRS Wiki exemption list](https://oldschool.runescape.wiki/w/Grand_Exchange#Exempt_from_tax).
 
 ### Utilities
 | Tool | Description |
@@ -187,8 +197,18 @@ npm run dev       # Run directly via tsx (no build needed)
 npm run build     # Compile TypeScript → dist/
 npm run inspect   # Interactive tool tester via MCP Inspector
 npm test          # Run test suite (vitest)
+npm run test:smoke # Build and exercise MCP stdio from a different directory
 npm run test:watch  # Watch mode
 ```
+
+Wiki and price HTTP requests time out after 10 seconds. Wiki item fields are
+best-effort literal wikitext extraction: unsupported or absent values are omitted.
+Nested templates and item variants need a fuller parser; do not treat omitted
+fields as false or zero.
+
+See [implementation methods and history](docs/methods-and-history.md) for the
+evolution from the initial scaffold, evidence behind these fixes, and remaining
+limitations.
 
 ---
 

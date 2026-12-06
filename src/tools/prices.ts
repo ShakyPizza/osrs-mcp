@@ -92,14 +92,15 @@ export async function handleGeMapping(args: z.infer<typeof geMappingSchema>) {
 
 export const calculateProfitSchema = z.object({
   item_name: z.string().describe("Item name"),
-  buy_price: z.number().int().describe("Price you buy at"),
-  sell_price: z.number().int().describe("Price you sell at"),
+  buy_price: z.number().int().nonnegative().describe("Price you buy at"),
+  sell_price: z.number().int().nonnegative().describe("Price you sell at"),
   quantity: z.number().int().min(1).describe("Number of items"),
+  tax_exempt: z.boolean().optional().describe("Set true for GE tax-exempt items. Defaults to false; exemptions are not inferred from item_name."),
 });
 
 export async function handleCalculateProfit(args: z.infer<typeof calculateProfitSchema>) {
   try {
-    const ge_tax = Math.floor(args.sell_price * 0.01); // 1% GE tax
+    const ge_tax = args.tax_exempt ? 0 : Math.min(5_000_000, Math.floor(args.sell_price / 50));
     const profit_per_item = args.sell_price - args.buy_price - ge_tax;
     const total_profit = profit_per_item * args.quantity;
     const total_invested = args.buy_price * args.quantity;

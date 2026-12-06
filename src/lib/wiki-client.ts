@@ -2,7 +2,7 @@ import type { WikiSearchResult, WikiPageInfo, WikiItemInfo, WikiNpcInfo, WikiQue
 
 const WIKI_API = "https://oldschool.runescape.wiki/api.php";
 const WIKI_BASE = "https://oldschool.runescape.wiki/w/";
-const USER_AGENT = "osrs-mcp/1.0 (personal-use; github.com/orri/osrs-mcp)";
+const USER_AGENT = "osrs-mcp/0.1.0 (https://github.com/ShakyPizza/osrs-mcp)";
 
 async function wikiGet(params: Record<string, string>): Promise<unknown> {
   const url = new URL(WIKI_API);
@@ -14,9 +14,12 @@ async function wikiGet(params: Record<string, string>): Promise<unknown> {
 
   const res = await fetch(url.toString(), {
     headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Wiki API error: ${res.status} ${res.statusText}`);
-  return res.json();
+  const data = await res.json();
+  if (data.error) throw new Error(`Wiki API error: ${data.error.info ?? data.error.code}`);
+  return data;
 }
 
 export async function wikiSearch(query: string, limit = 5): Promise<WikiSearchResult[]> {
@@ -61,17 +64,33 @@ async function getPageWikitext(title: string): Promise<string> {
     prop: "revisions",
     rvprop: "content",
     rvslots: "main",
+    redirects: "1",
   })) as { query?: { pages?: Record<string, { revisions?: Array<{ slots?: { main?: { content?: string } } }> }> } };
 
   const pages = data.query?.pages ?? {};
   const page = Object.values(pages)[0];
-  return page?.revisions?.[0]?.slots?.main?.content ?? "";
+  const content = page?.revisions?.[0]?.slots?.main?.content;
+  if (!content) throw new Error(`Page content unavailable: ${title}`);
+  return content;
 }
 
 function parseInfoboxField(wikitext: string, field: string): string | undefined {
   const regex = new RegExp(`\\|\\s*${field}\\s*=\\s*([^|}\n]+)`, "i");
   const match = wikitext.match(regex);
   return match?.[1]?.trim();
+}
+
+function parseBoolean(value: string | undefined): boolean | undefined {
+  const normalized = value?.toLowerCase();
+  return normalized === "yes" ? true : normalized === "no" ? false : undefined;
+}
+
+function parseNumber(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const normalized = value.replace(/,/g, "");
+  if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) return undefined;
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : undefined;
 }
 
 export async function wikiItemInfo(itemName: string): Promise<WikiItemInfo> {
@@ -86,18 +105,18 @@ export async function wikiItemInfo(itemName: string): Promise<WikiItemInfo> {
   const highAlchRaw = parseInfoboxField(wikitext, "high alch");
   const lowAlchRaw = parseInfoboxField(wikitext, "low alch");
   const weightRaw = parseInfoboxField(wikitext, "weight");
-  const limitRaw = parseInfoboxField(wikitext, "exchange") || parseInfoboxField(wikitext, "buy limit");
+  const limitRaw = parseInfoboxField(wikitext, "buy limit");
 
   return {
     name: title,
     examine,
-    members: membersRaw ? membersRaw.toLowerCase() === "yes" : undefined,
-    high_alch: highAlchRaw ? parseInt(highAlchRaw.replace(/,/g, ""), 10) : undefined,
-    low_alch: lowAlchRaw ? parseInt(lowAlchRaw.replace(/,/g, ""), 10) : undefined,
-    weight: weightRaw ? parseFloat(weightRaw) : undefined,
-    buy_limit: limitRaw ? parseInt(limitRaw.replace(/,/g, ""), 10) : undefined,
-    tradeable: wikitext.toLowerCase().includes("tradeable"),
-    stackable: wikitext.toLowerCase().includes("stackable"),
+    members: parseBoolean(membersRaw),
+    high_alch: parseNumber(highAlchRaw),
+    low_alch: parseNumber(lowAlchRaw),
+    weight: parseNumber(weightRaw),
+    buy_limit: parseNumber(limitRaw),
+    tradeable: parseBoolean(parseInfoboxField(wikitext, "tradeable")),
+    stackable: parseBoolean(parseInfoboxField(wikitext, "stackable")),
     wiki_url: `${WIKI_BASE}${encodeURIComponent(title)}`,
   };
 }

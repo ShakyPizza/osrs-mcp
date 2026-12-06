@@ -2,7 +2,7 @@ import { TTLCache } from "./cache.js";
 import type { ItemMapping, GEPrice, PriceHistory } from "../types/prices.js";
 
 const PRICES_API = "https://prices.runescape.wiki/api/v1/osrs";
-const USER_AGENT = "osrs-mcp/1.0 (personal-use)";
+const USER_AGENT = "osrs-mcp/0.1.0 (https://github.com/ShakyPizza/osrs-mcp)";
 
 const mappingCache = new TTLCache<ItemMapping[]>(60 * 60 * 1000); // 1 hour
 const MAPPING_KEY = "global";
@@ -14,6 +14,7 @@ async function pricesGet<T>(endpoint: string, params?: Record<string, string>): 
   }
   const res = await fetch(url.toString(), {
     headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Prices API error: ${res.status} ${res.statusText}`);
   return res.json() as Promise<T>;
