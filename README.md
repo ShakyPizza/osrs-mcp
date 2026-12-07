@@ -43,6 +43,28 @@ LOCAL_AI_FAST_MODEL=your-vision-model-name
 LOCAL_AI_THINKING=0   # set to 1 if your model supports reasoning
 ```
 
+### Character context with RuneLite Character Snapshot
+
+Install **Character Snapshot** from the RuneLite Plugin Hub, enable the sections
+you want the assistant to use, and log in so the plugin writes a JSON export.
+Set `OSRS_CHARACTER_SNAPSHOT_PATH` in the project's `.env` or MCP host environment
+to the absolute path of that character's file. The plugin's default location is
+`~/.runelite/osrs-companion/<sanitized-username>.json`. Run the MCP server where
+it can read that file. Use your actual home directory in the configured path.
+
+`get_character_context` supplies the assistant with location, vitals, skills,
+inventory, equipment, quest progress and Slayer context. Ask “Where was I last
+recorded?” or “Given my gear, levels and quests, what should I do next?” Pass
+`sections: ["location"]` for coordinates alone or explicitly request `bank`
+for the last observed bank contents.
+
+Location includes world X/Y, plane and region ID. When `instanced` is true,
+the coordinates refer to the template area. The tool reports the snapshot
+timestamp and age, with separate capture times for items when available.
+Character Snapshot saves at a configurable interval (60 seconds by default).
+A saved export can outlast the session, so login status is unknown.
+[Character Snapshot schema](https://github.com/Oveduumnakal/runelite-character-snapshot/blob/281408466e33c67e0e41520538814434e6d6f3b0/SCHEMA.md)
+
 ### RuneLite HTTP Server plugin
 
 The `get_stats`, `get_inventory`, and `get_equipment` tools read live game data directly from RuneLite without using vision. To enable them:

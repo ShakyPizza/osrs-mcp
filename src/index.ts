@@ -9,6 +9,7 @@ import { wikiSearchSchema, handleWikiSearch, wikiPageSchema, handleWikiPage, wik
 import { gePriceSchema, handleGePrice, gePriceHistorySchema, handleGePriceHistory, geMappingSchema, handleGeMapping, calculateProfitSchema, handleCalculateProfit } from "./tools/prices.js";
 import { skillXpInfoSchema, handleSkillXpInfo, calcItemsToLevelSchema, handleCalcItemsToLevel } from "./tools/utils.js";
 import { getStatsSchema, handleGetStats, getInventorySchema, handleGetInventory, getEquipmentSchema, handleGetEquipment } from "./tools/runelite.js";
+import { characterContextSchema, handleCharacterContext } from "./tools/character.js";
 import { detectLayoutSchema, handleDetectLayout, getTabCoordsSchema, handleGetTabCoords, inventorySlotCoordsSchema, handleInventorySlotCoords, getClickableRegionsSchema, handleGetClickableRegions, findNpcOnScreenSchema, handleFindNpcOnScreen, findObjectOnScreenSchema, handleFindObjectOnScreen } from "./tools/interaction.js";
 
 const server = new McpServer({
@@ -19,6 +20,8 @@ const server = new McpServer({
 // --- Screenshot tools ---
 server.tool("find_osrs_window", "Check if RuneLite is running and get its window ID", findOsrsWindowSchema.shape, handleFindOsrsWindow);
 server.tool("capture_screen", "Capture a screenshot of the OSRS/RuneLite client window", captureScreenSchema.shape, handleCaptureScreen);
+
+server.tool("get_character_context", "Read a dated RuneLite Character Snapshot for advice about the character, including last recorded world X/Y, plane, region, skills, vitals, items, quests, and Slayer. Use snapshot age and section timestamps when giving advice. For instanced locations, coordinates identify the template area.", characterContextSchema.shape, handleCharacterContext);
 
 // --- RuneLite HTTP API tools (requires HTTP Server plugin on port 8080) ---
 server.tool("get_stats", "Get all skill levels and XP via RuneLite HTTP Server plugin (/stats). More reliable than vision.", getStatsSchema.shape, handleGetStats);
