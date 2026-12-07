@@ -29,6 +29,7 @@ try {
 
 const characterFixture = mkdtempSync(join(tmpdir(), "osrs-character-"));
 const snapshotPath = join(characterFixture, "character.json");
+const facettePath = join(characterFixture, "state-v5.json");
 const snapshot = {
   schemaVersion: 2,
   lastUpdated: "2026-01-01T12:00:00Z",
@@ -44,7 +45,7 @@ const transport = new StdioClientTransport({
   command: process.execPath,
   args: [fileURLToPath(new URL("../dist/index.js", import.meta.url))],
   cwd: tmpdir(),
-  env: { ...env, OSRS_CHARACTER_SNAPSHOT_PATH: snapshotPath },
+  env: { ...env, OSRS_CHARACTER_SNAPSHOT_PATH: snapshotPath, OSRS_FACETTE_STATE_PATH: facettePath },
   stderr: "pipe",
 });
 const client = new Client({ name: "osrs-mcp-smoke", version: "1.0.0" });
@@ -54,8 +55,8 @@ transport.stderr?.on("data", chunk => { stderr += chunk.toString(); });
 try {
   await client.connect(transport);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 32);
-  for (const name of ["get_character_context", "get_stats", "analyze_screen", "wiki_search", "calculate_profit"]) {
+  assert.equal(tools.length, 33);
+  for (const name of ["get_live_character_context", "get_character_context", "get_stats", "analyze_screen", "wiki_search", "calculate_profit"]) {
     assert(tools.some(tool => tool.name === name), `Missing tool: ${name}`);
   }
   const profit = await client.callTool({ name: "calculate_profit", arguments: {
@@ -90,6 +91,54 @@ try {
   writeFileSync(snapshotPath, JSON.stringify({ ...snapshot, schemaVersion: 3 }));
   const unsupported = await client.callTool({ name: "get_character_context", arguments: {} });
   assert.equal(unsupported.isError, true);
+
+  const emittedAt = Date.now();
+  const observedAt = emittedAt - 15_000;
+  const facette = {
+    schema: 5,
+    source: "runelite",
+    emittedAt,
+    session: {
+      pluginActive: true, loggedIn: true, gameState: "LOGGED_IN", world: 301,
+      characterSessionId: "a6edbb01-9462-449c-b4d5-114a87128a6c",
+    },
+    groups: {
+      vitals: { availability: "current", observedAt },
+      inventory: { availability: "observed", observedAt },
+      equipment: { availability: "not_observed", observedAt: null },
+    },
+    vitals: {
+      hitpointsCurrent: 47, hitpointsBase: 50, prayerCurrent: 10, prayerBase: 40,
+      runEnergyPercent: 0, specialAttackPercent: 50, weightKg: null,
+    },
+    inventory: {
+      usedSlots: 0, freeSlots: 28,
+      slots: Array.from({ length: 28 }, (_, slot) => ({ slot, itemId: null, name: null, quantity: null })),
+    },
+    equipment: { slots: null },
+  };
+  const readLive = () => client.callTool({ name: "get_live_character_context", arguments: {
+    sections: ["vitals", "inventory", "equipment"],
+  } });
+  writeFileSync(facettePath, JSON.stringify(facette));
+  const live = JSON.parse((await readLive()).content[0].text);
+  assert.equal(live.sections.vitals.data.runEnergyPercent, 0);
+  assert.equal(live.sections.vitals.availability, "current");
+  assert.equal(live.sections.inventory.availability, "observed");
+  assert.equal(live.sections.inventory.observed_at, new Date(observedAt).toISOString());
+  assert.equal(live.sections.inventory.data.freeSlots, 28);
+  assert.equal(live.unavailable.equipment, "not_observed");
+
+  writeFileSync(facettePath, JSON.stringify({ ...facette, emittedAt: emittedAt - 6_000 }));
+  const stale = await readLive();
+  assert.equal(stale.isError, true);
+  assert.match(stale.content[0].text, /stale/);
+  writeFileSync(facettePath, JSON.stringify({
+    ...facette, session: { ...facette.session, loggedIn: false, gameState: "HOPPING" },
+  }));
+  const hopping = await readLive();
+  assert.equal(hopping.isError, true);
+  assert.match(hopping.content[0].text, /no active logged-in/);
   console.log(`MCP smoke passed: ${tools.length} tools, tool calls, validation, and error results from ${tmpdir()}.`);
 } catch (error) {
   if (stderr) process.stderr.write(stderr);

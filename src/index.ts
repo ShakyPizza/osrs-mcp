@@ -10,11 +10,19 @@ import { gePriceSchema, handleGePrice, gePriceHistorySchema, handleGePriceHistor
 import { skillXpInfoSchema, handleSkillXpInfo, calcItemsToLevelSchema, handleCalcItemsToLevel } from "./tools/utils.js";
 import { getStatsSchema, handleGetStats, getInventorySchema, handleGetInventory, getEquipmentSchema, handleGetEquipment } from "./tools/runelite.js";
 import { characterContextSchema, handleCharacterContext } from "./tools/character.js";
+import { liveCharacterContextSchema, handleLiveCharacterContext } from "./tools/facette.js";
 import { detectLayoutSchema, handleDetectLayout, getTabCoordsSchema, handleGetTabCoords, inventorySlotCoordsSchema, handleInventorySlotCoords, getClickableRegionsSchema, handleGetClickableRegions, findNpcOnScreenSchema, handleFindNpcOnScreen, findObjectOnScreenSchema, handleFindObjectOnScreen } from "./tools/interaction.js";
 
 const server = new McpServer({
   name: "osrs-mcp",
   version: "0.1.0",
+}, {
+  instructions: [
+    "Use get_live_character_context first for current vitals, skills, inventory, equipment, or the current NPC target.",
+    "Use get_character_context for location, quests, bank and account planning. Treat its data as last recorded and report its age when relevant.",
+    "Facette is anonymous. Confirm which character is logged in before combining its data with a named Character Snapshot.",
+    "Use screen analysis for visual questions or details the exports do not cover. Treat retained observations and vision estimates accordingly.",
+  ].join(" "),
 });
 
 // --- Screenshot tools ---
@@ -22,6 +30,7 @@ server.tool("find_osrs_window", "Check if RuneLite is running and get its window
 server.tool("capture_screen", "Capture a screenshot of the OSRS/RuneLite client window", captureScreenSchema.shape, handleCaptureScreen);
 
 server.tool("get_character_context", "Read a dated RuneLite Character Snapshot for advice about the character, including last recorded world X/Y, plane, region, skills, vitals, items, quests, and Slayer. Use snapshot age and section timestamps when giving advice. For instanced locations, coordinates identify the template area.", characterContextSchema.shape, handleCharacterContext);
+server.tool("get_live_character_context", "First choice for current RuneLite vitals, skills, inventory, equipment, and NPC target from Facette Companion. Includes per-section availability. Facette does not identify the character by name or export world coordinates.", liveCharacterContextSchema.shape, handleLiveCharacterContext);
 
 // --- RuneLite HTTP API tools (requires HTTP Server plugin on port 8080) ---
 server.tool("get_stats", "Get all skill levels and XP via RuneLite HTTP Server plugin (/stats). More reliable than vision.", getStatsSchema.shape, handleGetStats);

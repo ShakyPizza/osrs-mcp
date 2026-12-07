@@ -2,7 +2,8 @@
 
 MCP server for Old School RuneScape. Gives an AI agent eyes and knowledge for OSRS by combining:
 
-- **Screen vision** — captures the RuneLite window and uses Claude or a local vision LLM to analyze game state
+- **RuneLite snapshots** — reads current session data from Facette Companion and saved location and progression from Character Snapshot
+- **Screen vision** — uses Claude or a local vision model for visual questions and details the exports do not cover
 - **RuneLite HTTP API** — reads exact skill levels, inventory, and equipment directly from the game client (no vision needed)
 - **Click coordinates** — resolves pixel positions for inventory slots, sidebar tabs, and UI regions
 - **OSRS Wiki** — item, NPC, quest, and page lookups
@@ -43,7 +44,20 @@ LOCAL_AI_FAST_MODEL=your-vision-model-name
 LOCAL_AI_THINKING=0   # set to 1 if your model supports reasoning
 ```
 
-### Character context with RuneLite Character Snapshot
+### Current session with Facette Companion
+
+Install and enable **Facette Companion** from the RuneLite Plugin Hub, then log
+in. Run the MCP server where it can read the plugin's
+`~/.runelite/plugin-data/facette-companion/state-v5.json` export. Set
+`OSRS_FACETTE_STATE_PATH` to an absolute path to use a different file location.
+
+`get_live_character_context` is the first choice for current HP, prayer, run
+energy, special attack, skill XP, inventory, equipment and NPC target. It
+reports which sections are current, retained or unavailable, and rejects files
+older than five seconds. Each call reads the export once and needs no screenshot
+or vision API key. [Facette schema](https://github.com/ethanmonlux/facette-osrs/blob/46abe372502e43662da6f1585fbbae3798c58e2e/SCHEMA.md#schema-5)
+
+### Location and progression with Character Snapshot
 
 Install **Character Snapshot** from the RuneLite Plugin Hub, enable the sections
 you want the assistant to use, and log in so the plugin writes a JSON export.
@@ -64,6 +78,11 @@ timestamp and age, with separate capture times for items when available.
 Character Snapshot saves at a configurable interval (60 seconds by default).
 A saved export can outlast the session, so login status is unknown.
 [Character Snapshot schema](https://github.com/Oveduumnakal/runelite-character-snapshot/blob/281408466e33c67e0e41520538814434e6d6f3b0/SCHEMA.md)
+
+Facette keeps the active character anonymous. When using both tools, confirm
+the logged-in character matches the configured Character Snapshot before using
+them together for advice. Use screenshots for visual details such as dialogue,
+overlays and scene context.
 
 ### RuneLite HTTP Server plugin
 
